@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Search Typeahead</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%);
+            --glass-bg: rgba(255, 255, 255, 0.75);
+            --glass-border: rgba(255, 255, 255, 0.5);
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --shadow-color: rgba(100, 116, 133, 0.15);
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 10vh;
+            box-sizing: border-box;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 650px;
+            padding: 2.5rem;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            box-shadow: 0 20px 40px var(--shadow-color), 0 1px 3px rgba(0,0,0,0.05);
+            animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            text-align: center;
+            font-weight: 700;
+            margin-bottom: 2rem;
+            color: var(--text-main);
+            letter-spacing: -0.03em;
+            font-size: 2rem;
+        }
+
+        .search-wrapper {
+            position: relative;
+            display: flex;
+            gap: 12px;
+            margin-bottom: 0.5rem;
+        }
+
+        input {
+            flex: 1;
+            padding: 1.1rem 1.5rem;
+            font-size: 1.1rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            background: #ffffff;
+            color: var(--text-main);
+            outline: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02) inset;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+        }
+
+        button {
+            padding: 0 1.8rem;
+            font-size: 1.05rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 12px;
+            background: var(--accent);
+            color: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.3);
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 15px rgba(37, 99, 235, 0.4);
+        }
+
+        button:active {
+            transform: translateY(1px);
+            box-shadow: 0 2px 5px rgba(37, 99, 235, 0.3);
+        }
+
+        .dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 130px; /* leaving space for button */
+            margin-top: 10px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px var(--shadow-color);
+            max-height: 320px;
+            overflow-y: auto;
+            z-index: 10;
+            display: none;
+        }
+
+        .dropdown.active {
+            display: block;
+            animation: slideDown 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .suggestion-item {
+            padding: 1rem 1.5rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #f1f5f9;
+            transition: background 0.15s ease;
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-item:hover, .suggestion-item.selected {
+            background: #f8fafc;
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        .suggestion-count {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            background: #f1f5f9;
+            padding: 4px 8px;
+            border-radius: 20px;
+            font-weight: 500;
+        }
+
+        .status-msg {
+            text-align: center;
+            margin-top: 1rem;
+            font-size: 0.95rem;
+            color: var(--accent);
+            min-height: 20px;
+            font-weight: 500;
+        }
+
+        .trending-section {
+            margin-top: 2.5rem;
+            padding-top: 2rem;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .trending-section h3 {
+            margin-bottom: 1rem;
+            font-weight: 600;
+            color: var(--text-main);
+            font-size: 1.1rem;
+        }
+
+        .trending-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .tag {
+            padding: 0.6rem 1.2rem;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            color: var(--text-muted);
+            border-radius: 25px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            transition: all 0.2s ease;
+        }
+
+        .tag:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
+        }
+        
+        .debug-info {
+            margin-top: 10px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-align: right;
+            font-family: monospace;
+            background: #f8fafc;
+            padding: 4px 8px;
+            border-radius: 6px;
+            display: inline-block;
+            float: right;
+        }
+        /* Metrics Section */
+        .metrics-section {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: #ffffff;
+            border-radius: 16px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+        }
+
+        .metrics-section h3 {
+            margin-top: 0;
+            margin-bottom: 1.2rem;
+            font-weight: 600;
+            color: var(--accent);
+            text-align: center;
+            font-size: 1.1rem;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .metric-card {
+            background: #f8fafc;
+            padding: 1rem;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid #f1f5f9;
+        }
+
+        .metric-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 5px;
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Discover Something New</h1>
+        
+        <div class="search-wrapper">
+            <input type="text" id="searchInput" placeholder="Start typing to search..." autocomplete="off">
+            <button id="searchBtn">Search</button>
+            <div id="dropdown" class="dropdown"></div>
+        </div>
+        
+        <div class="debug-info" id="debugInfo"></div>
+        <div class="status-msg" id="statusMsg"></div>
+
+        <div class="trending-section">
+            <h3>Trending Searches</h3>
+            <div class="trending-tags" id="trendingTags">
+                <!-- Tags will be injected here -->
+            </div>
+        </div>
+
+        <div class="metrics-section">
+            <h3>System Metrics</h3>
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-value" id="m-latency">- ms</div>
+                    <div class="metric-label">p95 / Avg Latency</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="m-hitrate">- %</div>
+                    <div class="metric-label">Cache Hit / Miss Rate</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="m-dbreads">-</div>
+                    <div class="metric-label">DB Reads</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="m-dbwrites">-</div>
+                    <div class="metric-label">DB Writes</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const searchInput = document.getElementById('searchInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const dropdown = document.getElementById('dropdown');
+        const statusMsg = document.getElementById('statusMsg');
+        const trendingTags = document.getElementById('trendingTags');
+        const debugInfo = document.getElementById('debugInfo');
+
+        let debounceTimeout;
+        let selectedIndex = -1;
+
+        // Fetch Trending
+        async function fetchTrending() {
+            try {
+                const res = await fetch('/api/trending');
+                const data = await res.json();
+                trendingTags.innerHTML = data.map(item => 
+                    `<span class="tag" onclick="selectTrending('${item.query}')">${item.query}</span>`
+                ).join('');
+            } catch (err) {
+                console.error("Failed to load trending", err);
+            }
+        }
+
+        window.selectTrending = function(query) {
+            searchInput.value = query;
+            submitSearch(query);
+        }
+
+        fetchTrending();
+
+        // Fetch Metrics
+        async function fetchMetrics() {
+            try {
+                const res = await fetch('/api/metrics');
+                const data = await res.json();
+                
+                document.getElementById('m-latency').innerText = `${data.p95LatencyMs} / ${data.avgLatencyMs} ms`;
+                document.getElementById('m-hitrate').innerText = `${data.cacheHitRate} / ${data.cacheMissRate}`;
+                document.getElementById('m-dbreads').innerText = data.dbReads.toLocaleString();
+                document.getElementById('m-dbwrites').innerText = data.dbWrites.toLocaleString();
+            } catch (err) {
+                console.error("Failed to load metrics", err);
+            }
+        }
+
+        // Poll metrics every 2 seconds
+        setInterval(fetchMetrics, 2000);
+        fetchMetrics();
+
+        // Typeahead Logic
+        searchInput.addEventListener('input', (e) => {
+            clearTimeout(debounceTimeout);
+            const val = e.target.value.trim();
+            
+            if (!val) {
+                dropdown.classList.remove('active');
+                debugInfo.innerText = '';
+                return;
+            }
+
+            debounceTimeout = setTimeout(() => fetchSuggestions(val), 300);
+        });
+
+        async function fetchSuggestions(prefix) {
+            try {
+                const res = await fetch(`/api/suggest?q=${prefix}`);
+                const responseData = await res.json();
+                
+                if (responseData.debug) {
+                    debugInfo.innerText = `Node: ${responseData.debug.responsibleNode} | Cache: ${responseData.debug.status}`;
+                }
+
+                const data = responseData.results || [];
+                
+                if (data.length === 0) {
+                    dropdown.innerHTML = `<div class="suggestion-item"><span style="color:var(--text-muted)">No suggestions found</span></div>`;
+                } else {
+                    dropdown.innerHTML = data.map((item, index) => 
+                        `<div class="suggestion-item" data-index="${index}" onclick="selectSuggestion('${item.query}')">
+                            <span>${item.query}</span>
+                            <span class="suggestion-count">${item.count.toLocaleString()}</span>
+                        </div>`
+                    ).join('');
+                }
+                
+                dropdown.classList.add('active');
+                selectedIndex = -1;
+            } catch (err) {
+                statusMsg.innerText = "Error loading suggestions.";
+                statusMsg.style.color = "#ef4444";
+            }
+        }
+
+        window.selectSuggestion = function(query) {
+            searchInput.value = query;
+            dropdown.classList.remove('active');
+            submitSearch(query);
+        }
+
+        // Keyboard Navigation
+        searchInput.addEventListener('keydown', (e) => {
+            const items = dropdown.querySelectorAll('.suggestion-item[data-index]');
+            
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (selectedIndex < items.length - 1) selectedIndex++;
+                updateSelection(items);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (selectedIndex > 0) selectedIndex--;
+                updateSelection(items);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (selectedIndex >= 0 && items[selectedIndex]) {
+                    items[selectedIndex].click();
+                } else {
+                    submitSearch(searchInput.value);
+                }
+            } else if (e.key === 'Escape') {
+                dropdown.classList.remove('active');
+            }
+        });
+
+        function updateSelection(items) {
+            items.forEach(item => item.classList.remove('selected'));
+            if (selectedIndex >= 0 && items[selectedIndex]) {
+                items[selectedIndex].classList.add('selected');
+                searchInput.value = items[selectedIndex].querySelector('span').innerText;
+            }
+        }
+
+        // Submit Search
+        searchBtn.addEventListener('click', () => submitSearch(searchInput.value));
+
+        async function submitSearch(query) {
+            if (!query.trim()) return;
+            
+            dropdown.classList.remove('active');
+            statusMsg.innerText = "Searching...";
+            statusMsg.style.color = "var(--accent)";
+            
+            try {
+                const res = await fetch('/api/search', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: query })
+                });
+                const data = await res.json();
+                statusMsg.innerText = `Result: ${data.message} for "${query}"`;
+                
+                // Refresh trending after a short delay to allow batch write
+                setTimeout(fetchTrending, 6000);
+            } catch (err) {
+                statusMsg.innerText = "Search failed.";
+                statusMsg.style.color = "#ef4444";
+            }
+        }
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.search-wrapper')) {
+                dropdown.classList.remove('active');
+            }
+        });
+    </script>
+</body>
+</html>
